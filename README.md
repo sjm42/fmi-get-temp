@@ -192,5 +192,5 @@ See [AGENTS.md](AGENTS.md) for contributor guidelines and
 
 ## License
 
-Licensed under either the [MIT license](LICENSE) or the
+Licensed under either the [MIT license](LICENSE-MIT) or the
 [Apache License, Version 2.0](LICENSE-APACHE), at your option.

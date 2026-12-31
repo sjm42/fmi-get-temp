@@ -16,6 +16,10 @@ the routine `cargo update` commits that only touch `Cargo.lock`.
 - The Apache License 2.0 text, in `LICENSE-APACHE`. `Cargo.toml` already declared
   the project as `MIT OR Apache-2.0`, but only the MIT text was included.
 
+### Changed
+
+- Renamed `LICENSE` to `LICENSE-MIT`.
+
 ## [1.5.0] - 2026-10-20
 
 ### Added
