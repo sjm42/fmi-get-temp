@@ -1,6 +1,6 @@
 use std::{process::Output, time::Duration};
 
-use fmi_get_temp::{Duration as ChronoDuration, Utc};
+use fmi_get_temp::{SignedDuration, Timestamp};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -35,7 +35,7 @@ async fn run_cli_with_deadline(
 
 #[tokio::test]
 async fn mqtt_failure_returns_nonzero_and_keeps_diagnostics_off_stdout() {
-    let xml = xml_at(Utc::now() - ChronoDuration::minutes(15));
+    let xml = xml_at(Timestamp::now() - SignedDuration::from_mins(15));
     let server = http_server("Content-Type: application/xml\r\n", xml.as_bytes()).await;
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -68,7 +68,7 @@ async fn mqtt_failure_returns_nonzero_and_keeps_diagnostics_off_stdout() {
 #[tokio::test]
 async fn cli_verbosity_and_rust_log_write_only_to_stderr() {
     for filter in [None, Some("warn,fmi_get_temp=info")] {
-        let xml = xml_at(Utc::now() - ChronoDuration::minutes(15));
+        let xml = xml_at(Timestamp::now() - SignedDuration::from_mins(15));
         let server = http_server("Content-Type: text/xml\r\n", xml.as_bytes()).await;
         let output = run_cli(vec!["--fmi-url".into(), server.url.clone(), "--verbose".into()], filter).await;
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
@@ -86,7 +86,7 @@ async fn cli_resolves_topics_and_unique_or_explicit_client_ids() {
         ("100968", None, None),
         ("100968", Some("fmi_temp/101118"), Some("configured-id")),
     ] {
-        let xml = xml_at(Utc::now() - ChronoDuration::minutes(15)).replace(">101118<", &format!(">{sid}<"));
+        let xml = xml_at(Timestamp::now() - SignedDuration::from_mins(15)).replace(">101118<", &format!(">{sid}<"));
         let server = http_server("Content-Type: application/xml\r\n", xml.as_bytes()).await;
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use fmi_get_temp::{SignedDuration, Timestamp};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -7,15 +7,15 @@ use tokio::{
 
 pub const XML: &str = include_str!("../fixtures/temperature.xml");
 
-pub fn xml_at(latest: DateTime<Utc>) -> String {
+pub fn xml_at(latest: Timestamp) -> String {
     [
-        ("2026-10-20T08:00:00Z", latest - Duration::minutes(15)),
+        ("2026-10-20T08:00:00Z", latest - SignedDuration::from_mins(15)),
         ("2026-10-20T11:15:00+03:00", latest),
-        ("2026-10-20T07:45:00Z", latest - Duration::minutes(30)),
+        ("2026-10-20T07:45:00Z", latest - SignedDuration::from_mins(30)),
     ]
     .into_iter()
     .fold(XML.to_owned(), |body, (original, time)| {
-        body.replace(original, &time.to_rfc3339_opts(SecondsFormat::Secs, true))
+        body.replace(original, &time.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
     })
 }
 

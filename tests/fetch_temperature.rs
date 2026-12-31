@@ -8,7 +8,7 @@ use common::*;
 
 #[tokio::test]
 async fn fetches_xml_media_types_with_parameters() {
-    let xml = xml_at(Utc::now() - Duration::minutes(15));
+    let xml = xml_at(Timestamp::now() - SignedDuration::from_mins(15));
     for content_type in [
         "text/xml",
         "application/xml; charset=UTF-8",
@@ -28,7 +28,7 @@ async fn rejects_stale_and_future_observations_and_honors_configured_maximum_age
         (36, 2880, None),
         (-1, 1440, Some("in the future")),
     ] {
-        let xml = xml_at(Utc::now() - Duration::hours(age_hours));
+        let xml = xml_at(Timestamp::now() - SignedDuration::from_hours(age_hours));
         let server = http_server("Content-Type: text/xml\r\n", xml.as_bytes()).await;
         let mut opts = OptsCommon::parse_from(["fmi_get_temp"]);
         opts.fmi_url = server.url.clone();

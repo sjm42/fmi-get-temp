@@ -91,12 +91,12 @@ impl OptsCommon {
             "FMI station ID must be a positive integer"
         );
         ensure!(self.fmi_mins > 0, "FMI lookback must be positive");
-        let duration = Duration::try_minutes(self.fmi_mins).context("FMI lookback is too large")?;
-        Utc::now()
-            .checked_sub_signed(duration)
+        let duration = SignedDuration::try_from_mins(self.fmi_mins).context("FMI lookback is too large")?;
+        Timestamp::now()
+            .checked_sub(duration)
             .context("FMI lookback exceeds the supported date range")?;
         ensure!(self.fmi_max_age_mins > 0, "Maximum observation age must be positive");
-        Duration::try_minutes(self.fmi_max_age_mins).context("Maximum observation age is too large")?;
+        SignedDuration::try_from_mins(self.fmi_max_age_mins).context("Maximum observation age is too large")?;
         ensure!(self.fmi_max_body_bytes > 0, "FMI response size limit must be positive");
         if self.mqtt_enabled {
             self.validate_mqtt()?;
@@ -203,6 +203,7 @@ mod tests {
         ] {
             assert!(OptsCommon::try_parse_from(args).is_err());
         }
+        // Overflows the duration, and exceeds the date range
         for minutes in [i64::MAX, 1_000_000_000_000] {
             let mut opts = OptsCommon::parse_from(["fmi_get_temp"]);
             opts.fmi_mins = minutes;

@@ -3,9 +3,9 @@
 pub use std::{borrow::Cow, env, fmt::Display, path::PathBuf, time};
 
 pub use anyhow::{Context, anyhow, ensure};
-pub use chrono::{DateTime, Duration, FixedOffset, Utc};
 pub use clap::Parser;
 pub use coap::client::{CoAPClient, UdpTransport};
+pub use jiff::{SignedDuration, Timestamp};
 pub use rumqttc::{Event as MqttEvent, MqttOptions, Outgoing, Packet, QoS, Transport};
 pub use tracing::{Level, debug, error, info, trace, warn};
 pub use tracing_subscriber::{EnvFilter, fmt as tracing_fmt};
@@ -22,10 +22,10 @@ pub mod web_util;
 
 pub async fn get_temp(opts: &OptsCommon) -> anyhow::Result<String> {
     opts.validate()?;
-    let start_time = Utc::now()
-        .checked_sub_signed(Duration::try_minutes(opts.fmi_mins).context("FMI lookback is too large")?)
+    let start_time = Timestamp::now()
+        .checked_sub(SignedDuration::try_from_mins(opts.fmi_mins).context("FMI lookback is too large")?)
         .context("FMI lookback exceeds the supported date range")?
-        .format("%Y-%m-%dT%H:%M:%SZ")
+        .strftime("%Y-%m-%dT%H:%M:%SZ")
         .to_string();
     let url = opts
         .fmi_url
@@ -39,8 +39,8 @@ pub async fn get_temp(opts: &OptsCommon) -> anyhow::Result<String> {
     parse_temperature(
         &body,
         &opts.fmi_sid,
-        Utc::now(),
-        Duration::try_minutes(opts.fmi_max_age_mins).context("Maximum observation age is too large")?,
+        Timestamp::now(),
+        SignedDuration::try_from_mins(opts.fmi_max_age_mins).context("Maximum observation age is too large")?,
     )
 }
 
@@ -50,7 +50,7 @@ const OMSO: &str = "http://inspire.ec.europa.eu/schemas/omso/3.0";
 const GML: &str = "http://www.opengis.net/gml/3.2";
 const XLINK: &str = "http://www.w3.org/1999/xlink";
 
-fn parse_temperature(body: &str, station_id: &str, now: DateTime<Utc>, max_age: Duration) -> anyhow::Result<String> {
+fn parse_temperature(body: &str, station_id: &str, now: Timestamp, max_age: SignedDuration) -> anyhow::Result<String> {
     let xml = roxmltree::Document::parse_with_options(
         body,
         roxmltree::ParsingOptions {
@@ -59,7 +59,7 @@ fn parse_temperature(body: &str, station_id: &str, now: DateTime<Utc>, max_age: 
         },
     )
     .context("Invalid FMI XML")?;
-    let mut latest: Option<(DateTime<FixedOffset>, roxmltree::Node<'_, '_>)> = None;
+    let mut latest: Option<(Timestamp, roxmltree::Node<'_, '_>)> = None;
     let mut latest_duplicates = Vec::new();
     for observation in xml
         .descendants()
@@ -85,7 +85,7 @@ fn parse_temperature(body: &str, station_id: &str, now: DateTime<Utc>, max_age: 
             .filter(|node| node.has_tag_name((WATERML, "MeasurementTVP")))
         {
             let timestamp = point_text(point, "time")?;
-            let timestamp = DateTime::parse_from_rfc3339(&timestamp)
+            let timestamp = parse_observation_time(&timestamp)
                 .with_context(|| format!("Invalid observation timestamp: {timestamp}"))?;
             if latest.as_ref().is_none_or(|(time, _)| timestamp > *time) {
                 latest = Some((timestamp, point));
@@ -97,14 +97,14 @@ fn parse_temperature(body: &str, station_id: &str, now: DateTime<Utc>, max_age: 
     }
     let (timestamp, point) =
         latest.with_context(|| format!("No temperature observations for FMI station {station_id}"))?;
-    let age = now.signed_duration_since(timestamp);
+    let age = now.duration_since(timestamp);
     ensure!(
         age <= max_age,
         "Newest observation at {timestamp} exceeds maximum age of {} minutes",
-        max_age.num_minutes()
+        max_age.as_mins()
     );
     ensure!(
-        age >= -Duration::minutes(5),
+        age >= -SignedDuration::from_mins(5),
         "Newest observation at {timestamp} is more than 5 minutes in the future"
     );
     let value = point_text(point, "value").context("Newest observation has no temperature")?;
@@ -139,6 +139,15 @@ fn point_text(point: roxmltree::Node<'_, '_>, name: &str) -> anyhow::Result<Stri
     let text = text.trim();
     ensure!(!text.is_empty(), "Observation has empty {name}");
     Ok(text.to_owned())
+}
+
+/// Parses an RFC 3339 time. Jiff's own parser also accepts other forms, such as times without seconds.
+fn parse_observation_time(text: &str) -> anyhow::Result<Timestamp> {
+    const FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.f%:z";
+    Ok(match text.strip_suffix('Z') {
+        Some(utc) => Timestamp::strptime(FORMAT, format!("{utc}+00:00")),
+        None => Timestamp::strptime(FORMAT, text),
+    }?)
 }
 
 fn parse_finite_temperature(value: &str) -> anyhow::Result<f64> {
@@ -230,34 +239,38 @@ mod tests {
 
     const FIXTURE: &str = include_str!("../tests/fixtures/temperature.xml");
 
-    fn fixture_now() -> DateTime<Utc> {
-        DateTime::parse_from_rfc3339("2026-10-20T08:15:00Z")
-            .unwrap()
-            .with_timezone(&Utc)
+    fn fixture_now() -> Timestamp {
+        "2026-10-20T08:15:00Z".parse().unwrap()
     }
 
     fn parse_fixture(body: &str, station_id: &str) -> anyhow::Result<String> {
-        parse_temperature(body, station_id, fixture_now(), Duration::hours(24))
+        parse_temperature(body, station_id, fixture_now(), SignedDuration::from_hours(24))
     }
 
     #[test]
     fn enforces_observation_age_and_clock_skew_at_exact_boundaries() {
         let observed_at = fixture_now();
         for (now, accepted) in [
-            (observed_at + Duration::hours(24), true),
-            (observed_at + Duration::hours(24) + Duration::milliseconds(1), false),
-            (observed_at - Duration::minutes(5), true),
-            (observed_at - Duration::minutes(5) - Duration::milliseconds(1), false),
+            (observed_at + SignedDuration::from_hours(24), true),
+            (
+                observed_at + SignedDuration::from_hours(24) + SignedDuration::from_millis(1),
+                false,
+            ),
+            (observed_at - SignedDuration::from_mins(5), true),
+            (
+                observed_at - SignedDuration::from_mins(5) - SignedDuration::from_millis(1),
+                false,
+            ),
         ] {
-            let result = parse_temperature(FIXTURE, "101118", now, Duration::hours(24));
+            let result = parse_temperature(FIXTURE, "101118", now, SignedDuration::from_hours(24));
             assert_eq!(result.is_ok(), accepted, "now={now}, result={result:?}");
         }
         assert!(
             parse_temperature(
                 FIXTURE,
                 "101118",
-                observed_at + Duration::hours(36),
-                Duration::hours(48)
+                observed_at + SignedDuration::from_hours(36),
+                SignedDuration::from_hours(48)
             )
             .is_ok()
         );
@@ -265,8 +278,8 @@ mod tests {
 
     #[test]
     fn rejects_future_newest_observation_without_using_older_valid_one() {
-        let now = fixture_now() - Duration::minutes(6);
-        let error = parse_temperature(FIXTURE, "101118", now, Duration::hours(24)).unwrap_err();
+        let now = fixture_now() - SignedDuration::from_mins(6);
+        let error = parse_temperature(FIXTURE, "101118", now, SignedDuration::from_hours(24)).unwrap_err();
         assert!(error.to_string().contains("in the future"));
     }
 
@@ -305,6 +318,32 @@ mod tests {
     fn accepts_finite_negative_values_and_xml_comments() {
         let xml = FIXTURE.replace(">2.5<", "> -2<!-- degrees -->.5 <");
         assert_eq!(parse_fixture(&xml, "101118").unwrap(), "-2.5");
+    }
+
+    #[test]
+    fn parses_only_rfc3339_observation_times() {
+        for (text, millis) in [
+            ("2026-10-20T08:15:00Z", 1792484100000),
+            ("2026-10-20T11:15:00+03:00", 1792484100000),
+            ("2026-10-20T05:15:00-03:00", 1792484100000),
+            ("2026-10-20T08:15:00.250Z", 1792484100250),
+        ] {
+            assert_eq!(parse_observation_time(text).unwrap().as_millisecond(), millis, "{text}");
+        }
+        for text in [
+            "2026-10-20",
+            "2026-10-20T08:15:00",
+            "2026-10-20T08:15Z",
+            "20261020T081500Z",
+            "2026-10-20T11:15:00+03",
+            "2026-10-20T11:15:00+0300",
+            "2026-10-20T11:15:00+03:00Z",
+            "2026-10-20T11:15:00+03:00[Europe/Helsinki]",
+            "2026-02-30T08:15:00Z",
+            "2026-10-20T24:00:00Z",
+        ] {
+            assert!(parse_observation_time(text).is_err(), "{text}");
+        }
     }
 
     #[test]

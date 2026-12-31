@@ -21,6 +21,11 @@ the routine `cargo update` commits that only touch `Cargo.lock`.
 - Renamed `LICENSE` to `LICENSE-MIT`.
 - The program can be built without git, such as from a source archive. The branch
   and commit are then shown as `unknown` in the `--debug` log.
+- Replaced the unmaintained date and time library chrono with jiff.
+- Observation times in the log and in error messages are in UTC, such as
+  `2026-10-20T08:15:00Z`.
+- Library: `chrono` types are no longer re-exported. `SignedDuration` and
+  `Timestamp` of `jiff` are.
 
 ### Fixed
 
