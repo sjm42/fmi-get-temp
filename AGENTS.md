@@ -30,7 +30,15 @@ Formatting uses `rustfmt.toml` with max line width 120. Its import grouping sett
 
 Prefer deterministic tests that do not require live FMI, MQTT, or CoAP services. For parsing logic, use fixture XML strings. For network behavior, isolate URL construction and response handling. Name integration tests after the behavior they cover, for example `tests/fetch_temperature.rs`.
 
-Run `cargo test` before opening a pull request. For changes to CLI flags, also verify `cargo run -- --help`.
+Run `cargo test` before opening a pull request. For changes to CLI flags, also verify `cargo run -- --help` and update the options table in `README.md`.
+
+## Changelog & Releases
+
+Keep `CHANGELOG.md` up to date in the same commit as the change it describes.
+
+- Add changes that users notice under `## [Unreleased]`: CLI options, defaults, output, exit status, MQTT/CoAP behavior, the public library API, build requirements, and security fixes. Group them under `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, or `### Security`.
+- Describe the effect on the user, not the implementation. Skip refactoring, tests, and routine `cargo update` commits unless users notice the result.
+- For a release, bump `version` in `Cargo.toml`, run `cargo build` to refresh `Cargo.lock`, and move the Unreleased entries under a new `## [x.y.z] - YYYY-MM-DD` heading. Leave an empty `## [Unreleased]` section at the top and update the links at the end of the file.
 
 ## Commit & Pull Request Guidelines
 
@@ -40,4 +48,4 @@ Pull requests should include a brief description, commands run, and behavior cha
 
 ## Security & Configuration Tips
 
-Do not commit MQTT credentials or local endpoint secrets. Pass credentials with CLI flags or wrappers. Be cautious when changing TLS behavior in `src/web_util.rs`, especially certificate validation and timeouts.
+Do not commit MQTT credentials or local endpoint secrets. Pass credentials with CLI flags or wrappers. Be cautious when changing TLS behavior, especially certificate validation and timeouts: HTTPS is in `src/web_util.rs` and MQTT TLS in `src/lib.rs`.
