@@ -43,11 +43,6 @@ rcgen = "0.14"
 tokio-rustls = "0.26"
 
 
-[build-dependencies]
-anyhow = "1.0"
-build-data = "0.3"
-
-
 [profile.release]
 codegen-units = 1
 opt-level = 3

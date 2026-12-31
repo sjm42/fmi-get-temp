@@ -19,6 +19,13 @@ the routine `cargo update` commits that only touch `Cargo.lock`.
 ### Changed
 
 - Renamed `LICENSE` to `LICENSE-MIT`.
+- The program can be built without git, such as from a source archive. The branch
+  and commit are then shown as `unknown` in the `--debug` log.
+
+### Fixed
+
+- The commit shown in the `--debug` log is always the one that was built. It could
+  be an older one.
 
 ## [1.5.0] - 2026-10-20
 
