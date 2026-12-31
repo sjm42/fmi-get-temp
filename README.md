@@ -26,6 +26,7 @@ data API, prints it, and optionally forwards it with MQTT and/or CoAP.
 - [Output, errors and logging](#output-errors-and-logging)
 - [Library use](#library-use)
 - [Development](#development)
+- [License](#license)
 
 ## Quick start
 
@@ -188,3 +189,8 @@ Tests use XML fixtures and local mock servers, so they need no network access.
 
 See [AGENTS.md](AGENTS.md) for contributor guidelines and
 [CHANGELOG.md](CHANGELOG.md) for the version history.
+
+## License
+
+Licensed under either the [MIT license](LICENSE) or the
+[Apache License, Version 2.0](LICENSE-APACHE), at your option.
