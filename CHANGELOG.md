@@ -11,6 +11,12 @@ the routine `cargo update` commits that only touch `Cargo.lock`.
 
 ## [Unreleased]
 
+## [1.5.2] - 2027-01-01
+
+### Changed
+
+- Updated dependencies, including `jiff` 1.2.
+
 ## [1.5.1] - 2026-12-31
 
 ### Added
@@ -237,7 +243,8 @@ Commits: "cargo update" (e55906d, dcbb277, 2604325), "Initial version working" (
 
 Commits: "Initial commit" (34373bb), "cargo update" (36b42ad)
 
-[Unreleased]: https://github.com/sjm42/fmi-get-temp/compare/df12036...master
+[Unreleased]: https://github.com/sjm42/fmi-get-temp/compare/e5c0437...master
+[1.5.2]: https://github.com/sjm42/fmi-get-temp/compare/df12036...e5c0437
 [1.5.1]: https://github.com/sjm42/fmi-get-temp/compare/1e92038...df12036
 [1.5.0]: https://github.com/sjm42/fmi-get-temp/compare/e5f1d56...1e92038
 [1.4.7]: https://github.com/sjm42/fmi-get-temp/compare/b501e95...e5f1d56
